@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 版权所有。
+  ~
+  ~ 未经版权所有者事先书面许可，任何人不得以任何方式复制、传播、修改本文件及相关代码。
+  ~ 本代码按"现状"提供，不提供任何明示或暗示的担保，包括但不限于适销性、特定用途适用性的保证。
+  ~ 在法律允许范围内，版权方不对因使用本代码产生的任何损失承担责任。
+  ~
+  ~ @author ApexSX
+  -->
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.github.apex-sx</groupId>
+        <artifactId>forge</artifactId>
+        <version>0.1.0</version>
+    </parent>
+    <artifactId>forge-servlet</artifactId>
+    <name>forge-servlet</name>
+    <description>forge-servlet 模块，面向 Jakarta EE 10+（Servlet 6.x）容器的通用 Web 工具集，
+        封装请求读取、响应写出、Cookie 处理等高频 Servlet 操作。</description>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.apex-sx</groupId>
+            <artifactId>forge-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.1.0</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>
