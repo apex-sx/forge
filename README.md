@@ -34,12 +34,13 @@
 | 🔌  | **可扩展**       | 基于 JDK `ServiceLoader` 的 SPI 注册中心 |
 | 🛡️ | **防御式工具**     | 统一的判空、兜底与校验三层 API                 |
 | 🧪  | **测试完备**      | 每个基础能力均配套单元测试                     |
+| 🧾  | **零依赖 JSON**  | 自研解析、构建与输出 API，支持事件式流式处理          |
 
 ## 📦 模块一览
 
 | 图标 | 模块                                     | 定位                                         | 状态             |
 |:--:|----------------------------------------|--------------------------------------------|----------------|
-| 🧰 | [`forge-core`](forge-core)             | 核心基础模块：扩展、日志、预检查、基本类型、引用体系                 | ✅ 可用           |
+| 🧰 | [`forge-core`](forge-core)             | 核心基础模块：扩展、日志、预检查、基本类型、引用体系、JSON            | ✅ 可用           |
 | 🌐 | [`forge-servlet`](forge-servlet)       | 面向 Jakarta EE 10+ / Servlet 6.x 的 Web 工具集  | 🚧 骨架就绪，能力持续补充 |
 | 🧱 | [`forge-components`](forge-components) | 基于 `forge-core` 的通用组件聚合                    | 🚧 待扩展         |
 | 📦 | [`forge-all`](forge-all)               | 全量聚合模块，统一引入 `forge-core` 与 `forge-servlet` | ✅ 可用           |
@@ -118,7 +119,7 @@ public class Demo {
 
 ## 🧩 核心能力
 
-`forge-core` 的 `forge.core` 包提供以下基础能力，后续新增功能将持续追加到本节。
+`forge-core` 的 `forge.core` 与 `forge.core.json` 包提供以下基础能力，后续新增功能将持续追加到本节。
 
 ### 🔌 SPI 扩展注册中心 `Extension`
 
@@ -207,13 +208,71 @@ try {
 }
 ```
 
+### 🧾 JSON 处理（`forge.core.json`）
+
+零依赖的 JSON 解析与生成工具：既可以把文本解析成 `JsonValue` 树，也可以通过事件处理器做流式解析；不依赖反射，不提供 POJO 绑定。
+
+| 图标  | 类型              | 职责                                                                                         |
+|:---:|-----------------|--------------------------------------------------------------------------------------------|
+| 🏠  | `Json`          | 入口工具类：`parse` 解析、`value/array/object` 构造、`singleLine/indentWithSpaces/indentWithTabs` 输出模式 |
+| 🌳  | `JsonValue`     | 所有 JSON 值的公共接口，提供 `isXxx` 类型判断与 `asXxx` 类型转换                                               |
+| 📦  | `JsonObject`    | 名称/值对容器，保留插入顺序，支持链式 `add/set` 与只读视图                                                        |
+| 📋  | `JsonArray`     | 有序值容器，支持链式 `add/set` 与只读视图                                                                 |
+| 🔍  | `JsonParser`    | 流式解析器，把解析事件交给 `JsonProcessor`，支持 `String` 与 `Reader` 输入                                    |
+| 📤  | `JsonProcessor` | 解析事件处理器，`startXxx` / `endXxx` 回调，可自定义消费方式                                                  |
+| 🖨️ | `JsonPrinter`   | 输出格式化器，负责字符串转义、缩进与分隔符                                                                      |
+
+#### 🌱 解析与构造
+
+```java
+import forge.core.json.*;
+
+// 解析为 JsonValue 树（parse 抛出 ParseException）
+JsonValue value = Json.parse("{\"name\":\"Apex\",\"tags\":[\"jdk\",\"json\"]}");
+JsonObject object = value.asObject();
+String name = object.getString("name", "default"); // "Apex"
+JsonArray tags = object.get("tags").asArray();
+
+// 链式构造
+String text = Json.object()
+        .add("name", "Apex")
+        .add("age", 21)
+        .add("tags", Json.array("jdk", "json"))
+        .toJsonString();
+// {"name": "Apex", "age": 21, "tags": ["jdk", "json"]}
+```
+
+#### 🖨️ 格式化输出
+
+```java
+StringWriter out = new StringWriter();
+object.write(Json.indentWithSpaces(out, 2)); // 空格缩进；write 抛出 IOException
+// 也可使用 Json.indentWithTabs(out, 1) 或 Json.singleLine(out)
+```
+
+#### 🌊 流式解析
+
+```java
+// parse 抛出 ParseException
+JsonParser<?, ?> parser = JsonParser.of(new JsonProcessor<JsonArray, JsonObject>() {
+    @Override
+    public void endString(String string) {
+        System.out.println("字符串：" + string);
+    }
+});
+parser.parse("{\"name\":\"Apex\"}");
+```
+
+> ⚠️ 数字以原始文本保存，`1.50` 不会被改写为 `1.5`；`add` 允许重复名称（查找只针对最后一个），容器可变且非线程安全；数组/对象嵌套上限 1000 层；`Reader` 输入由调用方负责关闭。
+
 ## 🗂️ 项目结构
 
 ```text
 forge/
 ├── 📄 pom.xml                 # 父 POM：版本、依赖管理、插件与 Profile
 ├── 🧰 forge-core/             # 核心基础能力
-│   └── forge.core             # Extension / Logger / Preflight / PrimitiveType / Referential*
+│   ├── forge.core             # Extension / Logger / Preflight / PrimitiveType / Referential*
+│   └── forge.core.json        # Json / JsonValue / JsonObject / JsonArray / JsonParser / JsonPrinter
 ├── 🌐 forge-servlet/          # Jakarta Servlet 工具集（规划中）
 ├── 🧱 forge-components/       # 通用组件聚合（规划中）
 ├── 📦 forge-all/              # 全量聚合模块
@@ -232,6 +291,7 @@ mvn -pl forge-core test    # 🧪 仅运行 forge-core 测试
 - 🧵 `ReferentialThreadLocal#set(null)` 等价于 `remove()`；弱/软引用`get()` 可能返回 `null`，调用方需自行判空并按需重建
 - 🔥 `Extension.clearCache()` 与 `Extension.of()` 并发调用时不具备原子性，热重载应在无并发访问时进行
 - 🌐 `forge-servlet` 中 `jakarta.servlet-api` 以 `provided` 作用域引入，运行时需由 Servlet 容器提供
+- 🧾 `JsonObject` / `JsonArray` 可变且非线程安全；只读视图可用 `unmodifiableObject` / `unmodifiableArray` 获取
 
 ## 📄 许可证
 
