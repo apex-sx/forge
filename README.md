@@ -26,21 +26,22 @@
 
 ## 🌟 项目亮点
 
-| 图标  | 亮点            | 说明                                |
-|:---:|---------------|-----------------------------------|
-|  ☕  | **JDK 21 原生** | 使用 `StackWalker`、现代并发工具与模块化组织方式   |
-| 🪶  | **零负担依赖**     | `forge-core` 不引入第三方运行时依赖          |
-| 🧩  | **按需组合**      | 核心、Web、组件、全量聚合四类模块自由选择            |
-| 🔌  | **可扩展**       | 基于 JDK `ServiceLoader` 的 SPI 注册中心 |
-| 🛡️ | **防御式工具**     | 统一的判空、兜底与校验三层 API                 |
-| 🧪  | **测试完备**      | 每个基础能力均配套单元测试                     |
-| 🧾  | **零依赖 JSON**  | 自研解析、构建与输出 API，支持事件式流式处理          |
+| 图标  | 亮点            | 说明                                          |
+|:---:|---------------|---------------------------------------------|
+|  ☕  | **JDK 21 原生** | 使用 `StackWalker`、现代并发工具与模块化组织方式             |
+| 🪶  | **零负担依赖**     | `forge-core` 不引入第三方运行时依赖                    |
+| 🧩  | **按需组合**      | 核心、Web、组件、全量聚合四类模块自由选择                      |
+| 🔌  | **可扩展**       | 基于 JDK `ServiceLoader` 的 SPI 注册中心           |
+| 🛡️ | **防御式工具**     | 统一的判空、兜底与校验三层 API                           |
+| 🧪  | **测试完备**      | 每个基础能力均配套单元测试                               |
+| 🧾  | **零依赖 JSON**  | 自研解析、构建与输出 API，支持事件式流式处理                    |
+|  ⚡  | **无装箱容器**     | int 专用 List / Deque / Set / Map，规避装箱与 GC 开销 |
 
 ## 📦 模块一览
 
 | 图标 | 模块                                     | 定位                                         | 状态             |
 |:--:|----------------------------------------|--------------------------------------------|----------------|
-| 🧰 | [`forge-core`](forge-core)             | 核心基础模块：扩展、日志、预检查、基本类型、引用体系、JSON            | ✅ 可用           |
+| 🧰 | [`forge-core`](forge-core)             | 核心基础模块：扩展、日志、预检查、基本类型、引用体系、JSON、原始类型容器     | ✅ 可用           |
 | 🌐 | [`forge-servlet`](forge-servlet)       | 面向 Jakarta EE 10+ / Servlet 6.x 的 Web 工具集  | 🚧 骨架就绪，能力持续补充 |
 | 🧱 | [`forge-components`](forge-components) | 基于 `forge-core` 的通用组件聚合                    | 🚧 待扩展         |
 | 📦 | [`forge-all`](forge-all)               | 全量聚合模块，统一引入 `forge-core` 与 `forge-servlet` | ✅ 可用           |
@@ -119,7 +120,7 @@ public class Demo {
 
 ## 🧩 核心能力
 
-`forge-core` 的 `forge.core` 与 `forge.core.json` 包提供以下基础能力，后续新增功能将持续追加到本节。
+`forge-core` 的 `forge.core`、`forge.core.json` 与 `forge.core.util` 包提供以下基础能力，后续新增功能将持续追加到本节。
 
 ### 🔌 SPI 扩展注册中心 `Extension`
 
@@ -265,6 +266,44 @@ parser.parse("{\"name\":\"Apex\"}");
 
 > ⚠️ 数字以原始文本保存，`1.50` 不会被改写为 `1.5`；`add` 允许重复名称（查找只针对最后一个），容器可变且非线程安全；数组/对象嵌套上限 1000 层；`Reader` 输入由调用方负责关闭。
 
+### ⚡ 原始类型容器（`forge.core.util`）
+
+零依赖、无装箱的 `int` 专用容器，统一由 `BaseContainer` 提供扰动哈希、2 的幂容量、扩容调度与快速失败迭代器骨架；查找、插入与删除均摊 O(1)。
+
+| 图标  | 类型              | 职责                                                  |
+|:---:|-----------------|-----------------------------------------------------|
+| 🧱  | `BaseContainer` | 公共基类：扰动哈希、容量与扩容调度、修改计数校验、原始类型迭代器骨架                  |
+| 📋  | `IntList`       | 动态数组：下标访问 O(1)，支持批量追加、排序、反转、`removeAll` 与 `toArray` |
+| 🔄  | `IntDeque`      | 循环数组双端队列：队首/队尾增删查均 O(1)，按队首到队尾遍历                    |
+| 🗺️ | `IntMap`        | `int → int` 开放寻址映射，删除回填保持探测链，支持键值迭代器                |
+| 🎯  | `IntSet`        | `int` 开放寻址集合，删除回填保持探测链，支持 `forEach` 与迭代器            |
+
+```java
+import forge.core.util.*;
+
+IntList list = IntList.of(3, 1, 2, 1);
+list.add(5);
+list.sort();
+list.removeAll(1);
+int[] values = list.toArray();             // [2, 3, 5]
+
+IntDeque deque = IntDeque.of(1, 2, 3);
+deque.addFirst(0);
+deque.addLast(4);
+int first = deque.removeFirst();           // 0
+
+// emptyKey / emptyElement 仅作内部空槽标记，该值本身仍可正常存取
+IntMap map = IntMap.of(-1, 1, 100, 2, 200);
+map.put(3, 300);
+int score = map.getOrDefault(3, 0);        // 300
+
+IntSet set = IntSet.of(-1, 1, 2, -1);
+set.add(3);
+boolean has = set.contains(-1);            // true
+```
+
+> ⚠️ `IntMap` / `IntSet` 的遍历顺序不保证稳定；`IntList` / `IntDeque` 按逻辑顺序遍历。遍历期间的结构修改会触发快速失败（`ConcurrentModificationException`），`IntList#set` 这类仅改值操作不算结构修改。容器均非线程安全。
+
 ## 🗂️ 项目结构
 
 ```text
@@ -272,7 +311,8 @@ forge/
 ├── 📄 pom.xml                 # 父 POM：版本、依赖管理、插件与 Profile
 ├── 🧰 forge-core/             # 核心基础能力
 │   ├── forge.core             # Extension / Logger / Preflight / PrimitiveType / Referential*
-│   └── forge.core.json        # Json / JsonValue / JsonObject / JsonArray / JsonParser / JsonPrinter
+│   ├── forge.core.json        # Json / JsonValue / JsonObject / JsonArray / JsonParser / JsonPrinter
+│   └── forge.core.util        # BaseContainer / IntList / IntDeque / IntMap / IntSet
 ├── 🌐 forge-servlet/          # Jakarta Servlet 工具集（规划中）
 ├── 🧱 forge-components/       # 通用组件聚合（规划中）
 ├── 📦 forge-all/              # 全量聚合模块
@@ -292,6 +332,7 @@ mvn -pl forge-core test    # 🧪 仅运行 forge-core 测试
 - 🔥 `Extension.clearCache()` 与 `Extension.of()` 并发调用时不具备原子性，热重载应在无并发访问时进行
 - 🌐 `forge-servlet` 中 `jakarta.servlet-api` 以 `provided` 作用域引入，运行时需由 Servlet 容器提供
 - 🧾 `JsonObject` / `JsonArray` 可变且非线程安全；只读视图可用 `unmodifiableObject` / `unmodifiableArray` 获取
+- ⚡ `IntMap` / `IntSet` 需指定空槽标记值（该值仍可存取），且遍历顺序不稳定；所有原始类型容器非线程安全
 
 ## 📄 许可证
 

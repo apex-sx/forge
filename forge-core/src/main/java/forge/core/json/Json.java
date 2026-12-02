@@ -306,6 +306,15 @@ public final class Json {
     }
 
     /**
+     * 返回一个表示空 JSON 值的 JsonValue 实例。
+     *
+     * @return 表示空 JSON 值的 JsonValue 实例
+     */
+    public static JsonValue empty() {
+        return JsonLiteral.NULL;
+    }
+
+    /**
      * 返回一个表示给定 <code>int</code> 值的 JsonValue 实例。
      * 位于 {@value #INT_CACHE_LOW}～{@value #INT_CACHE_HIGH} 之间的值直接返回缓存实例，
      * 因此 {@code Json.value(1) == Json.value(1)} 成立；超出范围时才新建实例。

@@ -212,8 +212,8 @@ class JsonParserTest {
          */
         @Test
         @DisplayName("读取异常向上传递")
-        void ioExceptionIsPropagated() {
-            Reader failing = new Reader() {
+        void ioExceptionIsPropagated() throws Exception {
+            try (Reader failing = new Reader() {
                 @Override
                 public int read(char[] cbuf, int off, int len) throws IOException {
                     throw new IOException("boom");
@@ -222,10 +222,11 @@ class JsonParserTest {
                 @Override
                 public void close() {
                 }
-            };
-            IOException exception = assertThrows(IOException.class,
-                    () -> JsonParser.of(new RecordingProcessor()).parse(failing));
-            assertEquals("boom", exception.getMessage());
+            }) {
+                IOException exception = assertThrows(IOException.class,
+                        () -> JsonParser.of(new RecordingProcessor()).parse(failing));
+                assertEquals("boom", exception.getMessage());
+            }
         }
 
         /**

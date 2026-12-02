@@ -473,7 +473,7 @@ public final class JsonObject implements JsonValue, Iterable<Map.Entry<String, J
         }
         int index = indexOf(name);
         // 未找到时返回 null，调用方可用它区分“不存在”和“值为 JSON null”
-        return index != -1 ? values.get(index) : null;
+        return index != -1 ? values.get(index) : Json.empty();
     }
 
     /**
